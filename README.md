@@ -2,6 +2,8 @@
 
 An [Alt1 Toolkit](https://runeapps.org/alt1) app that reads the RuneScape chatbox and shows which special attacks Lady Ghrazi and Lord Ghrazi will use next.
 
+For solo GM speed kills, **GM speed** in the options swaps the special order for an auto attack timer for prayer flicking. See [GM speed](#gm-speed).
+
 There is also a [Bolt plugin](#bolt-plugin-rapid-attack-prayers) that shows which protection prayers to use for the Rapid Attack droplets coming at you.
 
 - Phases 4 and 5 have 6 steps. The ⚙ options pick how they're shown: **Ultra compact** (the default: 6 half-height rows in the space of 3, so the window stays the same size in every phase), **Side by side** (steps 1–3 and 4–6 next to each other, also 3 rows high) or **Standard** (6 full-size rows; the window needs to be taller).
@@ -44,6 +46,7 @@ The app is a static web page, so it has to be hosted somewhere Alt1 can load it.
   - **Hide buttons, status and tools**: a compact view with just the phase and the specials.
   - **Text size**: a slider for the size of the on-screen specials. Sample text shows the new size in the game while you move it.
   - **Move on-screen text…**: point the mouse in the game where the on-screen specials should go and press **Alt+1** to save it there. **Reset** puts them back below your character.
+  - **GM speed (solo prayer flicking)**: replaces the special order with an auto attack timer. See [GM speed](#gm-speed).
   - **Rename bosses and specials…**: type your own name for either boss or any special (per boss); leave a box empty to keep the original name. Only the display changes; the chat lines still match as before.
 - **◀ / ▶** change phase by hand. **Click a row** to make it the next step. **Reset** goes back to phase 1, step 1. **Find chat** locates the chatbox again if you moved it.
 - **Tools** (at the bottom):
@@ -107,6 +110,23 @@ To put the writing somewhere else, use **⚙ → Move on-screen text…**: sampl
 
 By default, as Alt1 can't see where your character is, the writing is centred on the game window, starting 10% of the window's height below its middle, which is about 4 tiles below your character at the usual zoom (`flashBelow`; the default text size is `flashTextSize`, changed with the **Text size** slider, and `flashBold` makes it bold by drawing it twice, 1 pixel apart). It needs Alt1's **overlay** permission.
 
+## GM speed
+
+For solo GM speed kills. Instead of the special order, the app times the bosses' auto attacks so you can flick prayers: **MELEE** in orange or **MAGIC** in blue appears on screen 2 ticks before the auto hits, then swaps between white and its colour on the tick it hits. It goes where the on-screen specials go (below your character unless moved with **Move on-screen text…**), at the **Text size** slider's size. The panel shows the same thing, with how many ticks are left.
+
+The timings start from these chat lines (tick 0 is the tick the line appears):
+
+| Chat line | Autos (ticks after the line) |
+| --- | --- |
+| "Just give in. Join us." / "Are you so hungry for death?" (fight start) | Melee 1, Magic 7, Melee 9, Magic 15, then the same spacing |
+| "SUFFER UNTO ME!" | Melee 10, then the same spacing |
+| "Nowhere is beyond our reach!" | Melee 13, then the same spacing |
+| "Your blood becomes tribute!" | Melee 2; Magic 4, 6, 8, 10, 12; Melee 13; Magic 14 (Meatball); Magic 16 |
+
+"The same spacing" is melee → magic 6 ticks, magic → melee 2 ticks, until the next line. A GM speed kill ends phase 1 after the last of these. The timings are in `gmSpeed` in [`config.js`](config.js).
+
+**Timing (ms)** in the options shifts every auto later (or earlier, with a negative number) if the text is consistently early or late. In GM speed the chatbox is read every 0.2 seconds, so tick 0 is caught quickly; the line can still be seen up to that long after it appears.
+
 ## Phase marker
 
 Once a kill starts (or any boss line is read), the app searches the whole game screen about once a second for the boss bar's "Phase: N" box, since it can be anywhere and only appears ~10 seconds into the kill. When it's found the status line says "phase marker found" and the box is briefly outlined in green; from then on only that small area is read, and the panel follows the number shown. When the box disappears at the end of the kill, the app forgets it and searches again next kill. **Find chat** also starts a search straight away.
@@ -131,7 +151,7 @@ Matching ignores capitalisation, punctuation, spaces and the timestamp, and a pa
 The app is plain HTML/JS with no build step. The Alt1 libraries load from unpkg (`alt1@0.1.3`).
 
 ```sh
-node --test test/*.test.js  # tests for the phase/special logic and the phase marker
+node --test test/*.test.js  # tests for the phase/special logic, the phase marker and GM speed
 python3 -m http.server     # then open http://localhost:8000 to try the UI
 luajit test/droplets.test.lua  # tests for the Bolt plugin's droplet logic (or lua5.1)
 ```

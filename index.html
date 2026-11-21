@@ -19,7 +19,7 @@
 				? '<link rel="stylesheet" href="' + file + '?v=' + KSO_V + '">'
 				: '<script src="' + file + '?v=' + KSO_V + '"><\/script>');
 		}
-		["style.css", "chatfix.js", "phasemarker.js", "config.js", "tracker.js"].forEach(ksoLoad);
+		["style.css", "chatfix.js", "phasemarker.js", "config.js", "tracker.js", "gmtimer.js"].forEach(ksoLoad);
 	</script>
 </head>
 <body>
@@ -31,6 +31,10 @@
 			<button id="btn-options" title="Options">&#9881;</button>
 		</div>
 		<div id="options" hidden>
+			<label class="opt-row"><input type="checkbox" id="opt-gm"> GM speed (solo prayer flicking)</label>
+			<div id="opt-gm-settings" hidden>
+				<div class="opt-row"><span>Timing (ms)</span><input type="number" id="opt-gm-timing" step="50" title="Shift every auto later (+) or earlier (-) if the text is consistently early or late"></div>
+			</div>
 			<div class="opt-row"><span>Show</span><div class="seg" id="opt-view"></div></div>
 			<div class="opt-row"><span>6 specials</span><div class="seg" id="opt-layout"></div></div>
 			<div class="opt-row"><span>Boss names</span><div class="seg" id="opt-headers"></div></div>
@@ -57,6 +61,7 @@
 			<div id="rename-list"></div>
 		</div>
 		<div id="specials"></div>
+		<div id="gm" hidden><div id="gm-label"></div><div id="gm-sub"></div></div>
 		<div id="controls">
 			<button id="btn-reset" title="Back to Phase 1, first special">Reset</button>
 			<button id="btn-find" title="Locate the chatbox and the phase marker again">Find chat</button>

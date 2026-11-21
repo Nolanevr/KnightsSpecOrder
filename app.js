@@ -4,6 +4,7 @@
 (function () {
 	var cfg = BOSS_CONFIG;
 	var tracker = new SpecTracker(cfg);
+	var gm = new GmTimer(cfg);
 	var reader = null;
 	var inAlt1 = typeof alt1 != "undefined";
 
@@ -38,7 +39,12 @@
 	//           line as fractions of the game window's width and height, or null for
 	//           the default (below the character)
 	//  textSize: the on-screen specials' text size in pixels, or null for flashTextSize
-	var settings = { view: "both", layout: "ultra", compact: false, names: {}, bossNames: {}, headers: "show", flash: true, textPos: null, textSize: null };
+	//  gm:      GM speed (solo): the auto attack timer instead of the special order
+	//  gmTimingMs: shift the auto timings later (+) or earlier (-) to line up with the game
+	var settings = {
+		view: "both", layout: "ultra", compact: false, names: {}, bossNames: {}, headers: "show", flash: true, textPos: null, textSize: null,
+		gm: false, gmTimingMs: 0,
+	};
 
 	// The name to show for a boss's special: the player's own name if they set one.
 	function displayName(bossId, special) {
@@ -220,6 +226,7 @@
 
 	// Sample text to show while the text is being placed.
 	function sampleLines() {
+		if (settings.gm) { return [gmLine("melee")]; }
 		return [line(0, displayName(cfg.bosses[0].id, "Dash")), line(1, displayName(cfg.bosses[1].id, "Meatball"))];
 	}
 
@@ -234,6 +241,7 @@
 		if (now < moved + cfg.flashMs) {
 			return { key: "moved|" + moved + "|" + where, lines: sampleLines(), end: moved + cfg.flashMs };
 		}
+		if (settings.gm) { return gmDisplay(now, where); }
 		if (flashing.lines && now < flashing.start + cfg.flashMs) {
 			// Swaps between white and the boss colours.
 			var n = Math.floor((now - flashing.start) / FLASH_MS);
@@ -329,6 +337,13 @@
 	}
 
 	function handleChatLine(text) {
+		if (settings.gm) {
+			var started = gm.handleLine(text);
+			if (started) {
+				fightActivity();
+				log("GM speed: " + started + " (tick 0)  \u2190  " + text, true);
+			}
+		}
 		var result = tracker.handleLine(text);
 		if (result) {
 			fightActivity();
@@ -429,6 +444,9 @@
 		if (!alt1.rsLinked) { setStatus("RuneScape not detected", "warn"); return; }
 		trackPhaseMarker();
 		if (!reader.pos) {
+			// Searching for the chatbox scans the whole screen, so at most once a second.
+			if (Date.now() - lastChatSearch < 1000) { return; }
+			lastChatSearch = Date.now();
 			if (!findChat()) { setStatus("Searching for chatbox…" + markerStatus(), "warn"); return; }
 		}
 		var lines = reader.read();
@@ -453,9 +471,11 @@
 		}
 		createReader();
 		phaseFont = (typeof Alt1Fonts != "undefined" && Alt1Fonts.chatbox && Alt1Fonts.chatbox["12pt"]) || null;
-		setInterval(function () {
+		// In GM speed the chat is read more often, so the tick 0 of a line is found sooner.
+		(function loop() {
 			try { tick(); } catch (e) { setStatus("Error: " + e.message, "warn"); console.error(e); }
-		}, cfg.readIntervalMs);
+			setTimeout(loop, settings.gm ? GM_READ_MS : cfg.readIntervalMs);
+		})();
 	}
 
 	// Options menu (cog button).
@@ -480,6 +500,8 @@
 		settings.flash = settings.flash !== false;
 		var p = settings.textPos;
 		if (!p || !(p.fx >= 0 && p.fx <= 1 && p.fy >= 0 && p.fy <= 1)) { settings.textPos = null; }
+		settings.gm = settings.gm === true;
+		if (typeof settings.gmTimingMs != "number" || !isFinite(settings.gmTimingMs)) { settings.gmTimingMs = 0; }
 		var size = settings.textSize;
 		if (!(size >= TEXT_SIZE_MIN && size <= TEXT_SIZE_MAX)) { settings.textSize = null; }
 	}
@@ -501,6 +523,11 @@
 		});
 		el("opt-compact").checked = settings.compact;
 		el("opt-flash").checked = settings.flash;
+		el("opt-gm").checked = settings.gm;
+		el("opt-gm-settings").hidden = !settings.gm;
+		el("opt-gm-timing").value = settings.gmTimingMs;
+		specialsEl.hidden = settings.gm;
+		el("gm").hidden = !settings.gm;
 		el("opt-text-size").value = textSize();
 		el("opt-text-size-value").textContent = textSize();
 		[["opt-view", "view"], ["opt-layout", "layout"], ["opt-headers", "headers"]].forEach(function (pair) {
@@ -515,6 +542,15 @@
 	segmented(el("opt-layout"), "layout", [["standard", "Standard"], ["side", "Side by side"], ["ultra", "Ultra compact"]]);
 	segmented(el("opt-headers"), "headers", [["show", "Show"], ["tint", "Hide, colour the text"]]);
 	el("opt-compact").onchange = function () { settings.compact = el("opt-compact").checked; applySettings(); };
+	el("opt-gm").onchange = function () {
+		settings.gm = el("opt-gm").checked;
+		applySettings();
+		updateGm();
+	};
+	el("opt-gm-timing").oninput = function () {
+		var v = parseFloat(el("opt-gm-timing").value);
+		if (isFinite(v)) { settings.gmTimingMs = Math.min(3000, Math.max(-3000, v)); saveSettings(); }
+	};
 	el("opt-flash").onchange = function () {
 		settings.flash = el("opt-flash").checked;
 		if (!settings.flash) { stopFlash(); }
@@ -609,7 +645,7 @@
 
 	el("phase-prev").onclick = function () { tracker.previousPhase(); render(); };
 	el("phase-next").onclick = function () { tracker.nextPhase(); render(); };
-	el("btn-reset").onclick = function () { tracker.reset(); render(); };
+	el("btn-reset").onclick = function () { tracker.reset(); gm.reset(); render(); };
 	el("btn-find").onclick = function () {
 		if (!inAlt1 || !reader) { return; }
 		var found = findChat();
@@ -661,6 +697,51 @@
 		}
 		try { updateFlash(); } catch (e) { console.error(e); }
 	}, 100);
+
+	// GM speed: the next auto in the panel, and on screen (where the specials go) from
+	// leadTicks before it hits, swapping between white and its colour on the hit tick.
+	var GM_READ_MS = 200;
+	var GM_FLASH_MS = 150;
+	var lastChatSearch = 0;
+	function gmLine(style) {
+		var s = cfg.gmSpeed.styles[style];
+		return { text: s.label.toUpperCase(), color: s.color };
+	}
+	function gmDisplay(now, where) {
+		var st = gm.state(settings.gmTimingMs);
+		if (!st || st.phase == "wait") { return null; }
+		var l = gmLine(st.style);
+		var key = "gm|" + gm.anchor.time + "|" + st.hitTick + "|" + where;
+		if (st.phase == "show") {
+			return { key: key + "|show", lines: [l], end: now + (st.ticksLeft + 1) * cfg.gmSpeed.tickMs };
+		}
+		var n = Math.floor(st.tickProgress * cfg.gmSpeed.tickMs / GM_FLASH_MS);
+		if (n % 2) { l.color = "#ffffff"; }
+		return { key: key + "|flash" + n, lines: [l], end: now + GM_FLASH_MS * 2 };
+	}
+	function updateGm() {
+		if (!settings.gm) { return; }
+		var st = gm.state(settings.gmTimingMs);
+		var label = el("gm-label"), sub = el("gm-sub");
+		el("gm").classList.toggle("waiting", !st || st.phase == "wait");
+		if (!st) {
+			label.textContent = gm.anchor ? "Done" : "Waiting";
+			label.style.color = "";
+			sub.textContent = gm.anchor ? "No more autos until the next special" : "Starts on \u201cJust give in. Join us.\u201d";
+			el("gm").classList.remove("flash");
+			return;
+		}
+		var style = cfg.gmSpeed.styles[st.style];
+		label.textContent = style.label;
+		label.style.color = style.color;
+		sub.textContent = st.phase == "flash" ? "NOW" : "in " + st.ticksLeft + " tick" + (st.ticksLeft == 1 ? "" : "s");
+		el("gm").classList.toggle("flash", st.phase == "flash" && Math.floor(st.tickProgress * cfg.gmSpeed.tickMs / GM_FLASH_MS) % 2 == 1);
+	}
+	setInterval(function () {
+		if (!settings.gm) { return; }
+		updateGm();
+		try { updateFlash(); } catch (e) { console.error(e); }
+	}, 50);
 
 	applySettings();
 	start();

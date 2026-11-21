@@ -125,6 +125,18 @@ button:disabled { opacity: 0.4; cursor: default; filter: none; }
 .rename-row input { flex: 1; min-width: 0; }
 .seg button.selected { background: linear-gradient(var(--green-top), var(--green-bottom)); font-weight: bold; }
 
+/* GM speed: the next auto attack, big and in its colour. */
+#gm { text-align: center; padding: 4px 0 2px; }
+#gm-label {
+	font: bold 26px/1.1 Arial, Helvetica, sans-serif;
+	text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 2px 2px #000;
+}
+#gm-sub { font-size: 11px; color: var(--muted); }
+#gm.waiting #gm-label { opacity: 0.45; }
+#gm.flash #gm-label { color: #fff !important; }
+#opt-gm-settings input[type=number] { width: 60px; }
+#options { max-height: calc(100vh - 34px); overflow-y: auto; }
+
 /* Compact view: just the phase and the specials. */
 body.compact #controls, body.compact #status, body.compact #tools { display: none; }
 body.compact #panel { padding-bottom: 3px; }
