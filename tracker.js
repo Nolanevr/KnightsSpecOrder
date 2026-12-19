@@ -222,8 +222,9 @@
 			return "Fight started";
 		}
 
+		// Phase lines only ever move the fight forward.
 		for (var p = 0; p < cfg.phases.length; p++) {
-			if (p != this.phase && matchesAny(line, cfg.phases[p].phaseLines)) {
+			if (p > this.phase && matchesAny(line, cfg.phases[p].phaseLines)) {
 				if (!this.isNew(time, "phase" + p)) { return null; }
 				this.setPhase(p);
 				return "Entered " + this.currentPhase().name;
@@ -238,13 +239,44 @@
 
 		var matches = this.matchSpecials(line);
 		if (!matches.length) { return null; }
-		var rotation = this.rotation();
-		var inStep = function (s) {
-			for (var m = 0; m < matches.length; m++) {
-				if (options(rotation[s][matches[m].bossIndex]).indexOf(matches[m].special) != -1) { return matches[m]; }
+		// The match for this line in step s of a rotation, or null.
+		var stepHas = function (rot, s) {
+			for (var m = 0; m < matches.length && rot[s]; m++) {
+				if (options(rot[s][matches[m].bossIndex]).indexOf(matches[m].special) != -1) { return matches[m]; }
 			}
 			return null;
 		};
+		var anyStep = function (rot) {
+			for (var s = 0; s < rot.length; s++) { if (stepHas(rot, s)) { return true; } }
+			return false;
+		};
+
+		// A phase with no chat line of its own (enterOnSpecials, phase 3) is entered from
+		// the one before when a special only it has comes in: either a special the current
+		// phase doesn't have at all, or the other boss's half of the step just used, which
+		// only fits that step in the next phase (Dash + Blood Waves instead of Dash + Mind
+		// Flay).
+		var entered = null, next = cfg.phases[this.phase + 1], prev = this.lastUsed;
+		if (next && next.enterOnSpecials) {
+			var cur = this.rotation();
+			// The other half comes from the other boss.
+			var pairing = prev && this.now() - prev.time < (cfg.pairWindowMs || 0) &&
+				matches.every(function (m) { return m.bossIndex !== prev.bossIndex; });
+			var otherHalfSame = pairing && next.rotation[prev.index] && cur[prev.index].every(function (entry, b) {
+				return matches.some(function (m) { return m.bossIndex == b; }) || JSON.stringify(entry) == JSON.stringify(next.rotation[prev.index][b]);
+			});
+			var pairOnlyNext = otherHalfSame && !stepHas(cur, prev.index) && stepHas(next.rotation, prev.index);
+			if (pairOnlyNext || (!anyStep(cur) && anyStep(next.rotation))) {
+				this.setPhase(this.phase + 1);
+				if (pairOnlyNext) {
+					this.lastUsed = prev;
+					this.nextSpecial = (prev.index + 1) % this.rotation().length;
+				}
+				entered = this.currentPhase().name;
+			}
+		}
+		var rotation = this.rotation();
+		var inStep = function (s) { return stepHas(rotation, s); };
 
 		// The other boss's half of the step that was just used (or the same line read twice).
 		var step = -1, match = null, last = this.lastUsed;
@@ -264,7 +296,7 @@
 		// Not one of this phase's specials.
 		if (!match) { return null; }
 
-		var label = match.boss.name + ": " + match.special;
+		var label = (entered ? "Entered " + entered + ", " : "") + match.boss.name + ": " + match.special;
 		if (time != null && !this.isNew(time, "special:" + match.boss.id + ":" + match.special)) { return null; }
 		this.lastMatch = {
 			bossIndex: match.bossIndex, special: match.special, step: step,
@@ -272,6 +304,7 @@
 		};
 		if (paired) { return label + " (same step)"; }
 		this.specialUsed(step);
+		this.lastUsed.bossIndex = match.bossIndex;
 		return label;
 	};
 

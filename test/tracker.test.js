@@ -343,6 +343,53 @@ test("both bosses' new-kill lines count once, from the first", () => {
 	assert.strictEqual(t.warningTime(), 300000 + shippedConfig.firstWarnAfterMs);
 });
 
+test("phase 3 is entered from a Lady + Lord pair only it has", () => {
+	let time = 0;
+	const t = new SpecTracker(shippedConfig, () => time);
+	t.handleLine("[00:42:10] Lady Karmina Ghrazi: PRAISE THE SANGUINE");
+	t.handleLine("[00:42:25] Lady Karmina Ghrazi: SUFFER UNTO ME!");
+	assert.strictEqual(t.phase, 1);
+	time += 54000;
+	t.handleLine("[00:45:19] Lady Karmina Ghrazi: Nowhere is beyond our reach!"); // Dash: phase 2 or 3
+	assert.strictEqual(t.phase, 1);
+	time += 4000;
+	assert.match(t.handleLine("[00:45:23] . ord Vasily '  hrazi: Drown in Blood!"), /Entered Phase 3.*same step/);
+	assert.strictEqual(t.phase, 2);
+	assert.strictEqual(t.nextSpecial, 2); // Magic Bleed + Blood Diamond next
+	time += 13000;
+	t.handleLine("[00:45:36] Lady Karmina Ghrazi: Your blood becomes tribute!");
+	assert.strictEqual(t.nextSpecial, 0);
+});
+
+test("phase 3 is entered from Blood Diamond, which only it has", () => {
+	const t = new SpecTracker(shippedConfig);
+	t.setPhase(1);
+	t.setNextSpecial(2);
+	assert.match(t.handleLine("[00:47:17] . ord Vasily '  hrazi: LET THE SANGUINE ENGULF YOU"), /Entered Phase 3/);
+	assert.strictEqual(t.phase, 2);
+	assert.strictEqual(t.nextSpecial, 0);
+});
+
+test("SKLORCH and This world will belong to the SANGUINE move to phase 3, never back", () => {
+	const t = new SpecTracker(shippedConfig);
+	t.setPhase(1);
+	assert.match(t.handleLine("[00:45:49] The Sanguine: SKLORCH! SKLORCH!"), /Entered Phase 3/);
+	t.setPhase(3);
+	assert.strictEqual(t.handleLine("[00:47:56] . ord Vasily '  hrazi: This world will belong to the SANGUINE!"), null);
+	assert.strictEqual(t.phase, 3);
+});
+
+test("Mind Flay and then Blood Waves from Lord alone stay in phase 2", () => {
+	let time = 0;
+	const t = new SpecTracker(shippedConfig, () => time);
+	t.setPhase(1);
+	t.setNextSpecial(1);
+	t.handleLine("[00:42:45] . ord Vasily '  hrazi: Your mind betrays you!");
+	time += 2000;
+	t.handleLine("[00:42:47] . ord Vasily '  hrazi: Drown in Blood!");
+	assert.strictEqual(t.phase, 1);
+});
+
 test("old chat lines read again (e.g. after scrolling) don't count twice", () => {
 	const t = new SpecTracker(shippedConfig);
 	t.handleLine("[21:39:24] Lady Karmina Ghrazi: Just give in. Join us.");

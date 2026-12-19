@@ -450,7 +450,8 @@
 	// The chat as it looks since RuneScape's 2 December 2026 interface update, which Alt1's
 	// own reader can't find or read (newchat.js). Its timestamp column is searched for
 	// about once a second, then only a strip of the screen around it is read.
-	var newChat = { x: null, lastSearch: 0, lastSeen: 0, primed: false };
+	// passed: lines already handed on, so each is handled (and logged) once.
+	var newChat = { x: null, lastSearch: 0, lastSeen: 0, primed: false, passed: {}, passedCount: 0 };
 	function tickNewChat() {
 		var now = Date.now();
 		if (newChat.x == null || now - newChat.lastSeen > 5000) {
@@ -462,6 +463,8 @@
 			if (found != newChat.x) {
 				newChat.x = found;
 				newChat.primed = false;
+				newChat.passed = {};
+				newChat.passedCount = 0;
 				log("Chat found (new chat font)");
 			}
 			newChat.lastSeen = now;
@@ -475,8 +478,17 @@
 			alt1.overLayRect(A1lib.mixColor(76, 255, 106), newChat.x - 3, top - 2, 440, bottom - top + 4, 2000, 2);
 		}
 		newChat.lastSeen = now;
+		if (newChat.passedCount > 5000) { newChat.passed = {}; newChat.passedCount = 0; newChat.primed = false; }
+		var counts = {};
 		rows.forEach(function (row) {
-			if (row.time && row.text) { handleChatLine("[" + row.time + "] " + row.text, !newChat.primed); }
+			if (!row.time || !row.text) { return; }
+			// The same line twice in one second is two lines.
+			var key = row.time + "|" + row.text;
+			key += "|" + (counts[key] = (counts[key] || 0) + 1);
+			if (newChat.passed[key]) { return; }
+			newChat.passed[key] = true;
+			newChat.passedCount++;
+			handleChatLine("[" + row.time + "] " + row.text, !newChat.primed);
 		});
 		newChat.primed = true;
 		return true;

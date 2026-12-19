@@ -14,7 +14,8 @@ There is also a [Bolt plugin](#bolt-plugin-rapid-attack-prayers) that shows whic
 - In phase 5, Lord's third special is always Meatball and his sixth is a random one of Blood Waves and Blood Diamond. The panel shows the sixth as **Random**; when he says its line, the app counts it and shows only his pick on screen (e.g. **BLOOD DIAMOND**).
 - Blue Bar has no chat line, and Lady's lines only show for her tank, so for Lord's tank the Magic Bleed + Blue Bar steps (phase 4 step 1, phase 5 steps 1 and 4) are silent. Blue Bar comes 24 game ticks (14.4 seconds) after the previous special in phase 4 and 20 ticks (12 seconds) in phase 5, and phase 4's first one comes 22 ticks after the marker turns to Phase 4, so once that has passed (plus 3 ticks of grace) without a line, the app assumes it happened and moves on.
 - When Lady Karmina Ghrazi says "Just give in. Join us." or Lord Vasily Ghrazi says "Are you so hungry for death?", a new kill has started, and the panel goes back to phase 1, step 1. If both are said, only the first counts.
-- Phase changes are also read from the boss bar's **"Phase: N"** box on screen (phase 3 has no chat line). See [Phase marker](#phase-marker).
+- Phase 3 has no chat line of its own. It's entered from phase 2 when a special or a Lady + Lord pair that only phase 3 has comes in (Lady's Dash with Lord's Blood Waves instead of Mind Flay, or Lord's Blood Diamond), or on "SKLORCH! SKLORCH!" or "This world will belong to the SANGUINE!", which only come in phase 3. Phase lines only ever move the fight forward.
+- Phase changes are also read from the boss bar's **"Phase: N"** box on screen. See [Phase marker](#phase-marker).
 
 | Phase | Order (Lady + Lord) |
 | --- | --- |
@@ -116,6 +117,7 @@ RuneScape's 2 December 2026 interface scaling update changed the chat font and t
 - It finds the chat by its timestamps' **[**, so **timestamps have to be on** in the game's chat settings. It searches the screen about once a second until it finds them, outlines the chat lines in green, then only reads that strip of the screen. The status line says "Reading chat (new chat font)".
 - It reads each line's timestamp and recognises the boss lines by their exact look ([`newchat-data.js`](newchat-data.js), cut from in-game screenshots at 100% interface scaling). Other lines are skipped, so **Show all chat lines read** only lists boss lines with this reader.
 - Lines already in the chat when it's first found bring the special order up to date but don't flash on screen.
+- Each line is handled (and logged) once, however often it's read.
 
 It knows these lines so far: "SUFFER UNTO ME!", "FALL IN LINE!", "Nowhere is beyond our reach!", "Drown in Blood!", "Your blood becomes tribute!", "BEAR THE CRIMSON MARK!", "Your mind betrays you!", "LET THE SANGUINE ENGULF YOU", "PRAISE THE SANGUINE", "This world will belong to the SANGUINE!", "SKLORCH! SKLORCH!" and the new-kill line "Just give in. Join us.". It doesn't know Lord's new-kill line ("Are you so hungry for death?") yet; Lady's is enough to start a new kill. A different interface scaling, or another change to the font, needs new samples.
 

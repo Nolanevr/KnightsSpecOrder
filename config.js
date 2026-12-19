@@ -86,7 +86,11 @@ var BOSS_CONFIG = {
 			name: "Phase 3",
 			// It's random which boss you end up with, so show both even in a one-boss view.
 			alwaysShowBoth: true,
-			phaseLines: [],
+			// No chat line starts it, so it's entered from phase 2 when a special (or a Lady +
+			// Lord pair) that only this phase has comes in, or on these lines, which only come
+			// in this phase.
+			enterOnSpecials: true,
+			phaseLines: ["SKLORCH", "This world will belong to the SANGUINE"],
 			rotation: [
 				["3 Prayers", "3 Prayers"],
 				["Dash", "Blood Waves"],
