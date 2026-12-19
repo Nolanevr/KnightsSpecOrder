@@ -127,6 +127,8 @@ Once a kill starts (or any boss line is read), the app searches the whole game s
 
 The ◀ / ▶ buttons still work: a phase picked by hand stays until the marker next changes.
 
+The box's look changed with the 2 December 2026 update; both looks are recognised (the new one by [`newphase.js`](newphase.js), whose number is read like the chat's timestamp digits). The log says "Phase marker found (new look)" when the new one is found.
+
 The marker is matched against the default interface scaling; with a different scaling it won't be found and phases fall back to chat lines and the arrows.
 
 ## Filling in the boss data

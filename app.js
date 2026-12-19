@@ -402,17 +402,24 @@
 	}
 
 	function markerStatus() {
-		if (!phaseFont) { return ""; }
 		if (marker.pos) { return " \u00b7 phase marker found"; }
 		return Date.now() < marker.activeUntil ? " \u00b7 looking for phase marker" : "";
 	}
 
+	// The box's area to read again, for the look it was found with: since the 2 December
+	// 2026 update (newphase.js) or before (phasemarker.js).
+	function markerArea(pos, kind) {
+		if (kind == "new") { return NewPhaseMarker.area(pos); }
+		return { x: pos.x - 4, y: pos.y - 14, w: 90, h: 20 };
+	}
 	function trackPhaseMarker() {
-		if (!phaseFont) { return; }
 		if (marker.pos) {
-			var x0 = Math.max(0, marker.pos.x - 4), y0 = Math.max(0, marker.pos.y - 14);
-			var img = A1lib.capture(x0, y0, 90, 20);
-			var phase = img && PhaseMarker.read(img, marker.pos.x - x0, marker.pos.y - y0, OCR, phaseFont);
+			var a = markerArea(marker.pos, marker.kind);
+			var x0 = Math.max(0, a.x), y0 = Math.max(0, a.y);
+			var img = A1lib.capture(x0, y0, a.w, a.h);
+			var phase = !img ? null : marker.kind == "new"
+				? NewPhaseMarker.read(img, marker.pos.x - x0, marker.pos.y - y0)
+				: phaseFont && PhaseMarker.read(img, marker.pos.x - x0, marker.pos.y - y0, OCR, phaseFont);
 			if (phase == null) {
 				if (++marker.misses >= MARKER_LOST_READS) {
 					marker.pos = null;
@@ -438,12 +445,16 @@
 		if (now > marker.activeUntil || now - marker.lastSearch < MARKER_SEARCH_MS) { return; }
 		marker.lastSearch = now;
 		var screen = A1lib.captureHoldFullRs();
-		var pos = screen && PhaseMarker.find(screen.toData());
+		var data = screen && screen.toData();
+		var pos = data && NewPhaseMarker.find(data), kind = "new";
+		if (!pos && data && phaseFont) { pos = PhaseMarker.find(data); kind = "old"; }
 		if (pos) {
 			marker.pos = pos;
+			marker.kind = kind;
 			marker.misses = 0;
-			alt1.overLayRect(A1lib.mixColor(76, 255, 106), pos.x - 4, pos.y - 14, 70, 20, 2000, 2);
-			log("Phase marker found");
+			var box = markerArea(pos, kind);
+			alt1.overLayRect(A1lib.mixColor(76, 255, 106), box.x, box.y, box.w, box.h, 2000, 2);
+			log("Phase marker found" + (kind == "new" ? " (new look)" : ""));
 		}
 	}
 
