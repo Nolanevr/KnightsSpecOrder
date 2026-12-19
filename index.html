@@ -19,7 +19,7 @@
 				? '<link rel="stylesheet" href="' + file + '?v=' + KSO_V + '">'
 				: '<script src="' + file + '?v=' + KSO_V + '"><\/script>');
 		}
-		["style.css", "chatfix.js", "phasemarker.js", "config.js", "tracker.js", "gmtimer.js"].forEach(ksoLoad);
+		["style.css", "chatfix.js", "phasemarker.js", "config.js", "tracker.js", "newchat-data.js", "newchat.js"].forEach(ksoLoad);
 	</script>
 </head>
 <body>
@@ -31,10 +31,7 @@
 			<button id="btn-options" title="Options">&#9881;</button>
 		</div>
 		<div id="options" hidden>
-			<label class="opt-row"><input type="checkbox" id="opt-gm"> GM speed (solo prayer flicking)</label>
-			<div id="opt-gm-settings" hidden>
-				<div class="opt-row"><span>Timing (ms)</span><input type="number" id="opt-gm-timing" step="50" title="Shift every auto later (+) or earlier (-) if the text is consistently early or late"></div>
-			</div>
+			<label class="opt-row" title="Solo kills: both bosses' specials, in the panel and on screen, whatever Show is set to"><input type="checkbox" id="opt-solo"> Solo (show both bosses' specials)</label>
 			<div class="opt-row"><span>Show</span><div class="seg" id="opt-view"></div></div>
 			<div class="opt-row"><span>6 specials</span><div class="seg" id="opt-layout"></div></div>
 			<div class="opt-row"><span>Boss names</span><div class="seg" id="opt-headers"></div></div>
@@ -48,9 +45,11 @@
 			<div class="rename-head">
 				<span>Move on-screen text</span>
 				<button id="btn-move-reset" title="Put the text back below your character">Reset</button>
-				<button id="btn-move-done">Cancel</button>
+				<button id="btn-move-done">Done</button>
 			</div>
-			<p>Point the mouse in the game where the text should go and press <b>Alt+1</b>. The sample text shows where it is now.</p>
+			<p>Drag the sliders to move the sample text in the game, or point the mouse where it should go and press <b>Alt+1</b>.</p>
+			<label class="move-row"><span>Left &#8596; Right</span><input type="range" id="move-x" min="0" max="100" step="0.5"></label>
+			<label class="move-row"><span>Up &#8597; Down</span><input type="range" id="move-y" min="0" max="100" step="0.5"></label>
 		</div>
 		<div id="rename" hidden>
 			<div class="rename-head">
@@ -61,7 +60,6 @@
 			<div id="rename-list"></div>
 		</div>
 		<div id="specials"></div>
-		<div id="gm" hidden><div id="gm-label"></div><div id="gm-sub"></div></div>
 		<div id="controls">
 			<button id="btn-reset" title="Back to Phase 1, first special">Reset</button>
 			<button id="btn-find" title="Locate the chatbox and the phase marker again">Find chat</button>

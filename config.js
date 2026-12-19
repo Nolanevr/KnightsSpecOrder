@@ -176,36 +176,6 @@ var BOSS_CONFIG = {
 
 	// How often the chatbox is read, in milliseconds (600 = one game tick).
 	readIntervalMs: 600,
-
-	// GM speed (solo): auto attack timings for prayer flicking, shown on screen where the
-	// on-screen specials go (and in the panel). Each trigger's chat line
-	// starts a schedule of autos, given as [ticks after the line, "melee" | "magic"].
-	// With `alternate`, melee and magic then keep taking turns (see alternateGaps) until
-	// the next trigger's line replaces the schedule.
-	gmSpeed: {
-		tickMs: 600,
-		// Show an auto this many ticks before it hits (it flashes on the hit tick).
-		leadTicks: 2,
-		// Ticks from a melee to the next magic, and from a magic to the next melee.
-		alternateGaps: { melee: 6, magic: 2 },
-		styles: {
-			melee: { label: "Melee", color: "#ff8c00" },
-			magic: { label: "Magic", color: "#4096ff" },
-		},
-		triggers: [
-			// Fight start is tick 0: melee 1, magic 7, melee 9, magic 15, ...
-			{ name: "Fight start", lines: ["Just give in. Join us", "Are you so hungry for death"], autos: [[1, "melee"]], alternate: true },
-			{ name: "3 Prayers", lines: ["SUFFER UNTO ME"], autos: [[10, "melee"]], alternate: true },
-			{ name: "Dash", lines: ["Nowhere is beyond"], autos: [[13, "melee"]], alternate: true },
-			// Magic Bleed + Meatball: melee, then 5 magic with a 1-tick gap before each, melee
-			// the next tick, magic (Meatball) the tick after, then magic 2 ticks later. A GM
-			// speed kill ends the phase here.
-			{
-				name: "Magic Bleed", lines: ["Your blood becomes"], alternate: false,
-				autos: [[2, "melee"], [4, "magic"], [6, "magic"], [8, "magic"], [10, "magic"], [12, "magic"], [13, "melee"], [14, "magic"], [16, "magic"]],
-			},
-		],
-	},
 };
 
 if (typeof module !== "undefined") { module.exports = BOSS_CONFIG; }

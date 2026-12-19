@@ -4,7 +4,6 @@
 (function () {
 	var cfg = BOSS_CONFIG;
 	var tracker = new SpecTracker(cfg);
-	var gm = new GmTimer(cfg);
 	var reader = null;
 	var inAlt1 = typeof alt1 != "undefined";
 
@@ -39,11 +38,11 @@
 	//           line as fractions of the game window's width and height, or null for
 	//           the default (below the character)
 	//  textSize: the on-screen specials' text size in pixels, or null for flashTextSize
-	//  gm:      GM speed (solo): the auto attack timer instead of the special order
-	//  gmTimingMs: shift the auto timings later (+) or earlier (-) to line up with the game
+	//  solo:    solo kills: show both bosses' specials (panel and on screen), whatever
+	//           Show is set to
 	var settings = {
 		view: "both", layout: "ultra", compact: false, names: {}, bossNames: {}, headers: "show", flash: true, textPos: null, textSize: null,
-		gm: false, gmTimingMs: 0,
+		solo: false,
 	};
 
 	// The name to show for a boss's special: the player's own name if they set one.
@@ -73,10 +72,11 @@
 		return settings.bossNames[boss.id] || (short ? boss.name.split(" ")[0] : boss.name);
 	}
 
-	// Which bosses' specials to show: all, or just the one picked in the options.
+	// Which bosses' specials to show: all (in solo, or with Show: Both), or just the one
+	// picked in the options.
 	function shownBosses(phase) {
 		return cfg.bosses.map(function (boss, b) { return b; }).filter(function (b) {
-			return settings.view == "both" || phase.alwaysShowBoth || cfg.bosses[b].id == settings.view;
+			return settings.solo || settings.view == "both" || phase.alwaysShowBoth || cfg.bosses[b].id == settings.view;
 		});
 	}
 
@@ -226,7 +226,6 @@
 
 	// Sample text to show while the text is being placed.
 	function sampleLines() {
-		if (settings.gm) { return [gmLine("melee")]; }
 		return [line(0, displayName(cfg.bosses[0].id, "Dash")), line(1, displayName(cfg.bosses[1].id, "Meatball"))];
 	}
 
@@ -241,7 +240,6 @@
 		if (now < moved + cfg.flashMs) {
 			return { key: "moved|" + moved + "|" + where, lines: sampleLines(), end: moved + cfg.flashMs };
 		}
-		if (settings.gm) { return gmDisplay(now, where); }
 		if (flashing.lines && now < flashing.start + cfg.flashMs) {
 			// Swaps between white and the boss colours.
 			var n = Math.floor((now - flashing.start) / FLASH_MS);
@@ -296,11 +294,20 @@
 		drawn = { key: key };
 	}
 
-	// Placing the text: point the mouse where it should go and press Alt+1.
+	// Placing the text: with the sliders, or point the mouse where it should go and press
+	// Alt+1.
 	function startMoving() {
 		moving = true;
 		el("options").hidden = true;
 		el("move").hidden = false;
+		var p = settings.textPos || { fx: 0.5, fy: 0.5 + cfg.flashBelow };
+		el("move-x").value = p.fx * 100;
+		el("move-y").value = p.fy * 100;
+		updateFlash();
+	}
+	function slidersMoved() {
+		settings.textPos = { fx: +el("move-x").value / 100, fy: +el("move-y").value / 100 };
+		saveSettings();
 		updateFlash();
 	}
 	function stopMoving() {
@@ -317,7 +324,12 @@
 	if (inAlt1 && typeof A1lib != "undefined" && A1lib.on) {
 		A1lib.on("alt1pressed", function (e) {
 			var p = e.mouseRs;
-			if (!moving || !p || p.x < 0 || p.y < 0 || p.x >= alt1.rsWidth || p.y >= alt1.rsHeight) { return; }
+			if (!moving) { return; }
+			if (!p || p.x < 0 || p.y < 0 || p.x >= alt1.rsWidth || p.y >= alt1.rsHeight) {
+				setStatus("Alt+1 pressed, but Alt1 didn't give a mouse position in the game; use the sliders", "warn");
+				log("Alt+1: mouse position " + JSON.stringify(p || null) + ", game window " + alt1.rsWidth + "x" + alt1.rsHeight);
+				return;
+			}
 			placeText({ fx: p.x / alt1.rsWidth, fy: p.y / alt1.rsHeight });
 		});
 	}
@@ -336,19 +348,14 @@
 		while (logEl.children.length > 1000) { logEl.removeChild(logEl.lastChild); }
 	}
 
-	function handleChatLine(text) {
-		if (settings.gm) {
-			var started = gm.handleLine(text);
-			if (started) {
-				fightActivity();
-				log("GM speed: " + started + " (tick 0)  \u2190  " + text, true);
-			}
-		}
+	// history: the line was already in the chat when the chat was first read. It still
+	// brings the special order up to date, but doesn't flash on screen.
+	function handleChatLine(text, history) {
 		var result = tracker.handleLine(text);
 		if (result) {
 			fightActivity();
 			log(result + "  ←  " + text, true);
-			flashSpecial();
+			if (history) { tracker.lastMatch = null; } else { flashSpecial(); }
 			render();
 		} else if (showChatEl.checked) {
 			log(text);
@@ -440,14 +447,55 @@
 		}
 	}
 
+	// The chat as it looks since RuneScape's 2 December 2026 interface update, which Alt1's
+	// own reader can't find or read (newchat.js). Its timestamp column is searched for
+	// about once a second, then only a strip of the screen around it is read.
+	var newChat = { x: null, lastSearch: 0, lastSeen: 0, primed: false };
+	function tickNewChat() {
+		var now = Date.now();
+		if (newChat.x == null || now - newChat.lastSeen > 5000) {
+			if (now - newChat.lastSearch < 1000) { return newChat.x != null; }
+			newChat.lastSearch = now;
+			var screen = A1lib.captureHoldFullRs();
+			var found = screen ? NewChat.findColumn(screen.toData()) : null;
+			if (found == null) { newChat.x = null; return false; }
+			if (found != newChat.x) {
+				newChat.x = found;
+				newChat.primed = false;
+				log("Chat found (new chat font)");
+			}
+			newChat.lastSeen = now;
+		}
+		var x0 = Math.max(0, newChat.x - 1);
+		var img = A1lib.capture(x0, 0, Math.min(520, alt1.rsWidth - x0), alt1.rsHeight);
+		var rows = img ? NewChat.read(img, newChat.x - x0) : [];
+		if (!rows.length) { return true; }
+		if (!newChat.primed) {
+			var top = rows[0].y, bottom = rows[rows.length - 1].y + 16;
+			alt1.overLayRect(A1lib.mixColor(76, 255, 106), newChat.x - 3, top - 2, 440, bottom - top + 4, 2000, 2);
+		}
+		newChat.lastSeen = now;
+		rows.forEach(function (row) {
+			if (row.time && row.text) { handleChatLine("[" + row.time + "] " + row.text, !newChat.primed); }
+		});
+		newChat.primed = true;
+		return true;
+	}
+
 	function tick() {
 		if (!alt1.rsLinked) { setStatus("RuneScape not detected", "warn"); return; }
 		trackPhaseMarker();
+		var newFont = false;
+		try { newFont = tickNewChat(); } catch (e) { console.error(e); }
 		if (!reader.pos) {
+			if (newFont) { setStatus("Reading chat (new chat font)" + markerStatus(), "ok"); }
 			// Searching for the chatbox scans the whole screen, so at most once a second.
 			if (Date.now() - lastChatSearch < 1000) { return; }
 			lastChatSearch = Date.now();
-			if (!findChat()) { setStatus("Searching for chatbox…" + markerStatus(), "warn"); return; }
+			if (!findChat()) {
+				if (!newFont) { setStatus("Searching for chatbox…" + markerStatus(), "warn"); }
+				return;
+			}
 		}
 		var lines = reader.read();
 		if (lines == null) { setStatus("Chatbox found, waiting for text…" + markerStatus(), "ok"); return; }
@@ -471,11 +519,9 @@
 		}
 		createReader();
 		phaseFont = (typeof Alt1Fonts != "undefined" && Alt1Fonts.chatbox && Alt1Fonts.chatbox["12pt"]) || null;
-		// In GM speed the chat is read more often, so the tick 0 of a line is found sooner.
-		(function loop() {
+		setInterval(function () {
 			try { tick(); } catch (e) { setStatus("Error: " + e.message, "warn"); console.error(e); }
-			setTimeout(loop, settings.gm ? GM_READ_MS : cfg.readIntervalMs);
-		})();
+		}, cfg.readIntervalMs);
 	}
 
 	// Options menu (cog button).
@@ -500,8 +546,10 @@
 		settings.flash = settings.flash !== false;
 		var p = settings.textPos;
 		if (!p || !(p.fx >= 0 && p.fx <= 1 && p.fy >= 0 && p.fy <= 1)) { settings.textPos = null; }
-		settings.gm = settings.gm === true;
-		if (typeof settings.gmTimingMs != "number" || !isFinite(settings.gmTimingMs)) { settings.gmTimingMs = 0; }
+		settings.solo = settings.solo === true;
+		// GM speed was removed.
+		delete settings.gm;
+		delete settings.gmTimingMs;
 		var size = settings.textSize;
 		if (!(size >= TEXT_SIZE_MIN && size <= TEXT_SIZE_MAX)) { settings.textSize = null; }
 	}
@@ -523,11 +571,8 @@
 		});
 		el("opt-compact").checked = settings.compact;
 		el("opt-flash").checked = settings.flash;
-		el("opt-gm").checked = settings.gm;
-		el("opt-gm-settings").hidden = !settings.gm;
-		el("opt-gm-timing").value = settings.gmTimingMs;
-		specialsEl.hidden = settings.gm;
-		el("gm").hidden = !settings.gm;
+		el("opt-solo").checked = settings.solo;
+		el("opt-view").classList.toggle("disabled", settings.solo);
 		el("opt-text-size").value = textSize();
 		el("opt-text-size-value").textContent = textSize();
 		[["opt-view", "view"], ["opt-layout", "layout"], ["opt-headers", "headers"]].forEach(function (pair) {
@@ -542,14 +587,10 @@
 	segmented(el("opt-layout"), "layout", [["standard", "Standard"], ["side", "Side by side"], ["ultra", "Ultra compact"]]);
 	segmented(el("opt-headers"), "headers", [["show", "Show"], ["tint", "Hide, colour the text"]]);
 	el("opt-compact").onchange = function () { settings.compact = el("opt-compact").checked; applySettings(); };
-	el("opt-gm").onchange = function () {
-		settings.gm = el("opt-gm").checked;
+	el("opt-solo").onchange = function () {
+		settings.solo = el("opt-solo").checked;
 		applySettings();
-		updateGm();
-	};
-	el("opt-gm-timing").oninput = function () {
-		var v = parseFloat(el("opt-gm-timing").value);
-		if (isFinite(v)) { settings.gmTimingMs = Math.min(3000, Math.max(-3000, v)); saveSettings(); }
+		updateFlash();
 	};
 	el("opt-flash").onchange = function () {
 		settings.flash = el("opt-flash").checked;
@@ -625,6 +666,8 @@
 		updateFlash();
 	};
 	el("btn-move-done").onclick = stopMoving;
+	el("move-x").oninput = slidersMoved;
+	el("move-y").oninput = slidersMoved;
 	el("btn-move-reset").onclick = function () { placeText(null); };
 	el("btn-rename-reset").onclick = function () {
 		settings.names = {};
@@ -645,7 +688,7 @@
 
 	el("phase-prev").onclick = function () { tracker.previousPhase(); render(); };
 	el("phase-next").onclick = function () { tracker.nextPhase(); render(); };
-	el("btn-reset").onclick = function () { tracker.reset(); gm.reset(); render(); };
+	el("btn-reset").onclick = function () { tracker.reset(); render(); };
 	el("btn-find").onclick = function () {
 		if (!inAlt1 || !reader) { return; }
 		var found = findChat();
@@ -698,50 +741,7 @@
 		try { updateFlash(); } catch (e) { console.error(e); }
 	}, 100);
 
-	// GM speed: the next auto in the panel, and on screen (where the specials go) from
-	// leadTicks before it hits, swapping between white and its colour on the hit tick.
-	var GM_READ_MS = 200;
-	var GM_FLASH_MS = 150;
 	var lastChatSearch = 0;
-	function gmLine(style) {
-		var s = cfg.gmSpeed.styles[style];
-		return { text: s.label.toUpperCase(), color: s.color };
-	}
-	function gmDisplay(now, where) {
-		var st = gm.state(settings.gmTimingMs);
-		if (!st || st.phase == "wait") { return null; }
-		var l = gmLine(st.style);
-		var key = "gm|" + gm.anchor.time + "|" + st.hitTick + "|" + where;
-		if (st.phase == "show") {
-			return { key: key + "|show", lines: [l], end: now + (st.ticksLeft + 1) * cfg.gmSpeed.tickMs };
-		}
-		var n = Math.floor(st.tickProgress * cfg.gmSpeed.tickMs / GM_FLASH_MS);
-		if (n % 2) { l.color = "#ffffff"; }
-		return { key: key + "|flash" + n, lines: [l], end: now + GM_FLASH_MS * 2 };
-	}
-	function updateGm() {
-		if (!settings.gm) { return; }
-		var st = gm.state(settings.gmTimingMs);
-		var label = el("gm-label"), sub = el("gm-sub");
-		el("gm").classList.toggle("waiting", !st || st.phase == "wait");
-		if (!st) {
-			label.textContent = gm.anchor ? "Done" : "Waiting";
-			label.style.color = "";
-			sub.textContent = gm.anchor ? "No more autos until the next special" : "Starts on \u201cJust give in. Join us.\u201d";
-			el("gm").classList.remove("flash");
-			return;
-		}
-		var style = cfg.gmSpeed.styles[st.style];
-		label.textContent = style.label;
-		label.style.color = style.color;
-		sub.textContent = st.phase == "flash" ? "NOW" : "in " + st.ticksLeft + " tick" + (st.ticksLeft == 1 ? "" : "s");
-		el("gm").classList.toggle("flash", st.phase == "flash" && Math.floor(st.tickProgress * cfg.gmSpeed.tickMs / GM_FLASH_MS) % 2 == 1);
-	}
-	setInterval(function () {
-		if (!settings.gm) { return; }
-		updateGm();
-		try { updateFlash(); } catch (e) { console.error(e); }
-	}, 50);
 
 	applySettings();
 	start();

@@ -2,7 +2,6 @@
 
 An [Alt1 Toolkit](https://runeapps.org/alt1) app that reads the RuneScape chatbox and shows which special attacks Lady Ghrazi and Lord Ghrazi will use next.
 
-For solo GM speed kills, **GM speed** in the options swaps the special order for an auto attack timer for prayer flicking. See [GM speed](#gm-speed).
 
 There is also a [Bolt plugin](#bolt-plugin-rapid-attack-prayers) that shows which protection prayers to use for the Rapid Attack droplets coming at you.
 
@@ -45,8 +44,8 @@ The app is a static web page, so it has to be hosted somewhere Alt1 can load it.
   - **Show specials on screen**: show each special shortly before it and when its chat line comes in (on by default).
   - **Hide buttons, status and tools**: a compact view with just the phase and the specials.
   - **Text size**: a slider for the size of the on-screen specials. Sample text shows the new size in the game while you move it.
-  - **Move on-screen text…**: point the mouse in the game where the on-screen specials should go and press **Alt+1** to save it there. **Reset** puts them back below your character.
-  - **GM speed (solo prayer flicking)**: replaces the special order with an auto attack timer. See [GM speed](#gm-speed).
+  - **Solo (show both bosses' specials)**: for solo kills. Both bosses' specials are shown, in the panel and on screen, whatever **Show** is set to.
+  - **Move on-screen text…**: drag the **Left ↔ Right** and **Up ↕ Down** sliders to move the sample text in the game, or point the mouse in the game where the on-screen specials should go and press **Alt+1** to save it there. **Reset** puts them back below your character.
   - **Rename bosses and specials…**: type your own name for either boss or any special (per boss); leave a box empty to keep the original name. Only the display changes; the chat lines still match as before.
 - **◀ / ▶** change phase by hand. **Click a row** to make it the next step. **Reset** goes back to phase 1, step 1. **Find chat** locates the chatbox again if you moved it.
 - **Tools** (at the bottom):
@@ -106,26 +105,19 @@ It works in every phase and follows **Show** in the options:
 
 Lady's and Lord's lines for the same step count once. In phase 5, Lord's random sixth special shows nothing beforehand, and only his pick shows, in blue, when he says it (e.g. **BLOOD WAVES**). With **Lady** shown, her **DASH** in that step still appears beforehand and on her line as normal. His third special, always Meatball, shows like any other. Renamed specials use your names. Steps with no chat line (Blue Bar for Lord's tank) only show beforehand.
 
-To put the writing somewhere else, use **⚙ → Move on-screen text…**: sample text shows where it is now; point the mouse where it should go and press **Alt+1**. The spot is saved as a fraction of the game window, so it stays in place if the window is resized. **Reset** puts it back.
+To put the writing somewhere else, use **⚙ → Move on-screen text…**: sample text shows where it is now; drag the sliders, or point the mouse where it should go and press **Alt+1**. The spot is saved as a fraction of the game window, so it stays in place if the window is resized. **Reset** puts it back.
 
 By default, as Alt1 can't see where your character is, the writing is centred on the game window, starting 10% of the window's height below its middle, which is about 4 tiles below your character at the usual zoom (`flashBelow`; the default text size is `flashTextSize`, changed with the **Text size** slider, and `flashBold` makes it bold by drawing it twice, 1 pixel apart). It needs Alt1's **overlay** permission.
 
-## GM speed
+## Reading the chat since the 2 December 2026 update
 
-For solo GM speed kills. Instead of the special order, the app times the bosses' auto attacks so you can flick prayers: **MELEE** in orange or **MAGIC** in blue appears on screen 2 ticks before the auto hits, then swaps between white and its colour on the tick it hits. It goes where the on-screen specials go (below your character unless moved with **Move on-screen text…**), at the **Text size** slider's size. The panel shows the same thing, with how many ticks are left.
+RuneScape's 2 December 2026 interface scaling update changed the chat font and the chatbox, and Alt1's own chat reader can no longer find or read them. The app has its own reader for the new look ([`newchat.js`](newchat.js)), which runs alongside Alt1's (so the app keeps working if Alt1 or Jagex fix it):
 
-The timings start from these chat lines (tick 0 is the tick the line appears):
+- It finds the chat by its timestamps' **[**, so **timestamps have to be on** in the game's chat settings. It searches the screen about once a second until it finds them, outlines the chat lines in green, then only reads that strip of the screen. The status line says "Reading chat (new chat font)".
+- It reads each line's timestamp and recognises the boss lines by their exact look ([`newchat-data.js`](newchat-data.js), cut from in-game screenshots at 100% interface scaling). Other lines are skipped, so **Show all chat lines read** only lists boss lines with this reader.
+- Lines already in the chat when it's first found bring the special order up to date but don't flash on screen.
 
-| Chat line | Autos (ticks after the line) |
-| --- | --- |
-| "Just give in. Join us." / "Are you so hungry for death?" (fight start) | Melee 1, Magic 7, Melee 9, Magic 15, then the same spacing |
-| "SUFFER UNTO ME!" | Melee 10, then the same spacing |
-| "Nowhere is beyond our reach!" | Melee 13, then the same spacing |
-| "Your blood becomes tribute!" | Melee 2; Magic 4, 6, 8, 10, 12; Melee 13; Magic 14 (Meatball); Magic 16 |
-
-"The same spacing" is melee → magic 6 ticks, magic → melee 2 ticks, until the next line. A GM speed kill ends phase 1 after the last of these. The timings are in `gmSpeed` in [`config.js`](config.js).
-
-**Timing (ms)** in the options shifts every auto later (or earlier, with a negative number) if the text is consistently early or late. In GM speed the chatbox is read every 0.2 seconds, so tick 0 is caught quickly; the line can still be seen up to that long after it appears.
+It knows these lines so far: "SUFFER UNTO ME!", "FALL IN LINE!", "Nowhere is beyond our reach!", "Drown in Blood!", "Your blood becomes tribute!", "BEAR THE CRIMSON MARK!", "Your mind betrays you!", "LET THE SANGUINE ENGULF YOU", "PRAISE THE SANGUINE", "This world will belong to the SANGUINE!" and "SKLORCH! SKLORCH!". **It doesn't know the new-kill lines ("Just give in. Join us." / "Are you so hungry for death?") yet**, so press **Reset** before a kill until they're added. A different interface scaling, or another change to the font, needs new samples.
 
 ## Phase marker
 
@@ -151,7 +143,7 @@ Matching ignores capitalisation, punctuation, spaces and the timestamp, and a pa
 The app is plain HTML/JS with no build step. The Alt1 libraries load from unpkg (`alt1@0.1.3`).
 
 ```sh
-node --test test/*.test.js  # tests for the phase/special logic, the phase marker and GM speed
+node --test test/*.test.js  # tests for the phase/special logic, the phase marker and the new chat reader
 python3 -m http.server     # then open http://localhost:8000 to try the UI
 luajit test/droplets.test.lua  # tests for the Bolt plugin's droplet logic (or lua5.1)
 ```
