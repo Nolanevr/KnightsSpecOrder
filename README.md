@@ -117,7 +117,7 @@ RuneScape's 2 December 2026 interface scaling update changed the chat font and t
 - It reads each line's timestamp and recognises the boss lines by their exact look ([`newchat-data.js`](newchat-data.js), cut from in-game screenshots at 100% interface scaling). Other lines are skipped, so **Show all chat lines read** only lists boss lines with this reader.
 - Lines already in the chat when it's first found bring the special order up to date but don't flash on screen.
 
-It knows these lines so far: "SUFFER UNTO ME!", "FALL IN LINE!", "Nowhere is beyond our reach!", "Drown in Blood!", "Your blood becomes tribute!", "BEAR THE CRIMSON MARK!", "Your mind betrays you!", "LET THE SANGUINE ENGULF YOU", "PRAISE THE SANGUINE", "This world will belong to the SANGUINE!" and "SKLORCH! SKLORCH!". **It doesn't know the new-kill lines ("Just give in. Join us." / "Are you so hungry for death?") yet**, so press **Reset** before a kill until they're added. A different interface scaling, or another change to the font, needs new samples.
+It knows these lines so far: "SUFFER UNTO ME!", "FALL IN LINE!", "Nowhere is beyond our reach!", "Drown in Blood!", "Your blood becomes tribute!", "BEAR THE CRIMSON MARK!", "Your mind betrays you!", "LET THE SANGUINE ENGULF YOU", "PRAISE THE SANGUINE", "This world will belong to the SANGUINE!", "SKLORCH! SKLORCH!" and the new-kill line "Just give in. Join us.". It doesn't know Lord's new-kill line ("Are you so hungry for death?") yet; Lady's is enough to start a new kill. A different interface scaling, or another change to the font, needs new samples.
 
 ## Phase marker
 

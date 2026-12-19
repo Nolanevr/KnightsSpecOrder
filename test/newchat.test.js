@@ -18,6 +18,7 @@ const chatB = () => fixture("chat-dec2026-b", 449, 343);
 const chatC = () => fixture("chat-dec2026-c", 441, 360);
 const chatD = () => fixture("chat-dec2026-d", 450, 325);
 const chatE = () => fixture("chat-dec2026-e", 440, 336);
+const chatF = () => fixture("chat-dec2026-f", 480, 374);
 
 const lines = (img, x) => NewChat.read(img, x).map(l => l.time + " " + (l.text || "-"));
 
@@ -91,6 +92,19 @@ test("a whole phase 1 read from chat moves into phase 2", () => {
 	}
 	assert.strictEqual(t.phase, 1);
 	assert.strictEqual(t.nextSpecial, 0); // phase 1 ended on step 3, so phase 2 starts at step 1
+});
+
+test("the new-kill line starts the fight over", () => {
+	const t = new SpecTracker(config);
+	t.setPhase(3); // left over from an earlier kill
+	const read = NewChat.read(chatF(), 5).filter(l => l.time && l.text);
+	assert.deepStrictEqual(read.map(l => l.time + " " + l.text).slice(0, 3), [
+		"00:39:36 Just give in. Join us.", "00:39:46 SUFFER UNTO ME!", "00:39:46 FALL IN LINE!",
+	]);
+	assert.match(t.handleLine("[" + read[0].time + "] " + read[0].text), /Fight started/);
+	read.slice(1).forEach(l => t.handleLine("[" + l.time + "] " + l.text));
+	assert.strictEqual(t.phase, 0);
+	assert.strictEqual(t.nextSpecial, 0); // 3 Prayers, Dash + Blood Waves, then Magic Bleed: back to step 1
 });
 
 test("the lines it reads drive the special order", () => {
